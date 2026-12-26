@@ -73,6 +73,7 @@ from demo.core.pipeline import PipelineController, PipelineLimits
 from demo.core.pipeline_types import PipelineSnapshot
 from demo.core.rate_meter import (
     CounterRateMeter,
+    DIAGNOSTIC_RATE_CHIP_SCALE,
     EventRateMeter,
     format_diagnostic_rate_label,
     format_primary_rate_label,
@@ -682,11 +683,15 @@ class ProfessorDemoApp:
             # LOOP / RUNNER / DECODE / MUSIC: GUI redraws, acoustic
             # iterations, camera reader decode and MUSIC attempt rates.
             rate_text = format_diagnostic_rate_label(rates)
-            (rate_w, _), _ = cv2.getTextSize(rate_text, FONT_BODY, 0.40, 1)
+            (rate_w, _), _ = cv2.getTextSize(
+                rate_text, FONT_BODY, DIAGNOSTIC_RATE_CHIP_SCALE, 1
+            )
             rate_chip_w = rate_w + 2 * SPACE_SM
             rate_x = CAMERA_BUTTON[0] - 10 - rate_chip_w
             if rate_x > 18 + title_w + 10:
-                draw_status_chip(canvas, rate_x, fps_y, rate_text)
+                draw_status_chip(
+                    canvas, rate_x, fps_y, rate_text, scale=DIAGNOSTIC_RATE_CHIP_SCALE
+                )
         rec_status, rec_tone = recording_chip(self.runner.logger.session_status())
         rec_x, rec_y = RECORDING_CHIP
         draw_status_chip(canvas, rec_x, rec_y, rec_status, tone=rec_tone)

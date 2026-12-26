@@ -16,6 +16,7 @@ EventRateMeter = _module.EventRateMeter
 CounterRateMeter = _module.CounterRateMeter
 format_primary_rate_label = _module.format_primary_rate_label
 format_diagnostic_rate_label = _module.format_diagnostic_rate_label
+DIAGNOSTIC_RATE_CHIP_SCALE = _module.DIAGNOSTIC_RATE_CHIP_SCALE
 
 
 class EventRateMeterTests(unittest.TestCase):
@@ -127,8 +128,8 @@ class RateLabelTests(unittest.TestCase):
     def test_labels_fit_the_header_slots(self):
         import cv2
 
-        def chip_width(text):
-            (width, _), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, 0.40, 1)
+        def chip_width(text, scale=0.40):
+            (width, _), _ = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, 1)
             return width + 16  # draw_status_chip padding (2 * SPACE_SM)
 
         # Primary chip sits at x=1340 and must end before the REC chip at x=1445.
@@ -142,7 +143,10 @@ class RateLabelTests(unittest.TestCase):
             "gui_loop_rate_hz": 999.0, "runner_step_rate_hz": 999.0,
             "camera_frame_rate_hz": 999.0, "music_update_rate_hz": 999.0,
         })
-        self.assertLessEqual(chip_width(worst_diagnostic), (760 - 10) - (451 + 10))
+        self.assertLessEqual(
+            chip_width(worst_diagnostic, DIAGNOSTIC_RATE_CHIP_SCALE),
+            (760 - 10) - (451 + 10),
+        )
 
 
 if __name__ == "__main__":

@@ -246,6 +246,8 @@ def draw_status_chip(
     text: str,
     tone: str = "neutral",
     height: int = 24,
+    *,
+    scale: float = 0.40,
 ) -> int:
     """Draw a compact rounded status chip and return its width."""
     if height <= 0:
@@ -258,14 +260,14 @@ def draw_status_chip(
         "accent": (BG_CARD, ACCENT_UI, ACCENT_UI),
     }
     bg, edge, text_color = tones.get(tone, tones["neutral"])
-    (text_w, _), _ = cv2.getTextSize(text, FONT_BODY, 0.40, 1)
+    (text_w, _), _ = cv2.getTextSize(text, FONT_BODY, scale, 1)
     width = text_w + 2 * SPACE_SM
     draw_rounded_rect(canvas, x, y, width, height, bg, RADIUS_BADGE)
     draw_rounded_rect(canvas, x, y, width, height, edge, RADIUS_BADGE, 1)
     if height < 14:
         return width
-    (_, text_h), _ = cv2.getTextSize(text, FONT_BODY, 0.40, 1)
-    cv2.putText(canvas, text, (x + SPACE_SM, y + (height + text_h) // 2 - 1), FONT_BODY, 0.40, text_color, 1, AA)
+    (_, text_h), _ = cv2.getTextSize(text, FONT_BODY, scale, 1)
+    cv2.putText(canvas, text, (x + SPACE_SM, y + (height + text_h) // 2 - 1), FONT_BODY, scale, text_color, 1, AA)
     return width
 
 

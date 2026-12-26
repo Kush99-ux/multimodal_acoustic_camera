@@ -31,6 +31,11 @@ from collections import deque
 from typing import Deque, Optional, Tuple
 
 
+# Keep the complete diagnostic metric names inside the fixed header slot.
+# Shared with the renderer and layout regression test.
+DIAGNOSTIC_RATE_CHIP_SCALE = 0.38
+
+
 def _format_rate(value: Optional[float], digits: int) -> str:
     return "--" if value is None else f"{value:.{digits}f}"
 
