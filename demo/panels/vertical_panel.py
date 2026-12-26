@@ -8,15 +8,15 @@ Upgraded with high-contrast, dual-stroke, non-aliased typography.
 """
 
 from __future__ import annotations
-import json
 import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 import cv2
 import numpy as np
 
+from demo.recording.atomic_files import write_json
 from demo.ui.theme import (
-    FONT_BODY, FONT_HEADER, AA, BG_CARD, BG_PANEL, BORDER,
+    FONT_BODY, FONT_HEADER, AA, BORDER,
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT, TEXT_ON_DARK,
     TEXT_SUCCESS, TEXT_WARNING,
     ACCENT_UI, ACCENT_GREEN
@@ -118,6 +118,7 @@ class VerticalTestPanel:
         self.test_running = True
         self.collected_az = []
         self.collected_el = []
+        self._last_counted_sequence_id = None
 
         if self.experiment_manager is not None:
             self.experiment_manager.start_trial(
@@ -160,10 +161,19 @@ class VerticalTestPanel:
                     "sync_percentage": exp_rec.sync_percentage,
                     "timestamp": exp_rec.timestamp,
                 }
-                self.last_results[self.selected_pos] = res
+                # The tab may have been changed while collecting.
+                self.last_results[exp_rec.target_label] = res
                 return exp_rec
         else:
-            if telemetry.get("peak_valid", False):
+            # Count each localization once (republished snapshots reuse the
+            # previous localization_sequence_id).
+            sequence_id = telemetry.get("localization_sequence_id")
+            is_new_localization = (
+                sequence_id is not None
+                and sequence_id != getattr(self, "_last_counted_sequence_id", None)
+            )
+            if is_new_localization and telemetry.get("peak_direction_available", telemetry.get("peak_valid", False)):
+                self._last_counted_sequence_id = sequence_id
                 self.collected_az.append(float(telemetry.get("azimuth_deg", 90.0)))
                 self.collected_el.append(float(telemetry.get("elevation_deg", -6.0)))
 
@@ -195,9 +205,24 @@ class VerticalTestPanel:
         # Save to JSON
         fname = f"vertical_test_{self.selected_pos}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
         fpath = os.path.join(self.output_dir, fname)
-        with open(fpath, "w", encoding="utf-8") as f:
-            json.dump(res, f, indent=2)
-        print(f"[VerticalTest] Saved test results to {fpath}")
+        try:
+            write_json(fpath, res)
+            res["save_text"] = "Saved to file only (no database)"
+            print(f"[VerticalTest] Saved test results to {fpath} (no database record)")
+        except Exception as e:
+            res["save_text"] = f"NOT SAVED ({type(e).__name__})"
+            print(f"[VerticalTest] Test results NOT SAVED: {type(e).__name__}")
+
+    def _save_text(self, res: Dict[str, Any]) -> str:
+        """Confirmed storage state of a displayed result (never assumed)."""
+        if "save_text" in res:
+            return res["save_text"]
+        receipt = (
+            self.experiment_manager.save_receipt(res.get("run_id"))
+            if self.experiment_manager is not None else None
+        )
+        # Without a receipt the result was preloaded from the database.
+        return receipt.describe() if receipt is not None else "Saved to database"
 
     def render(self, canvas: np.ndarray, telemetry: Dict[str, Any]) -> None:
         """Render the vertical guided test interface."""
@@ -211,10 +236,14 @@ class VerticalTestPanel:
 
         # Draw Start Button or Progress
         if self.test_running:
-            prog = len(self.collected_el) / float(self.test_target_frames)
+            if self.experiment_manager is not None and self.experiment_manager.is_running():
+                cur_frames, target_frames, prog = self.experiment_manager.get_progress()
+            else:
+                cur_frames, target_frames = len(self.collected_el), self.test_target_frames
+                prog = min(1.0, cur_frames / float(max(1, target_frames)))
             draw_card(canvas, x + 400, y + 46, 220, 32)
             draw_bar(canvas, x + 402, y + 48, 216, 28, prog, color=ACCENT_UI)
-            txt = f"RECORDING ({len(self.collected_el)}/{self.test_target_frames})"
+            txt = f"RECORDING ({cur_frames}/{target_frames})"
             cv2.putText(canvas, txt, (x + 418, y + 68), FONT_BODY, 0.44, TEXT_ON_DARK, 1, AA)
         else:
             self.btn_start.draw(canvas)
@@ -226,7 +255,7 @@ class VerticalTestPanel:
         draw_section(canvas, f"Target Position: {self.selected_pos}", x + 46, y + 120, TEXT_ACCENT, thickness=2)
 
         live_el = telemetry.get("elevation_deg")
-        live_el_valid = bool(telemetry.get("peak_valid", False)) and live_el is not None
+        live_el_valid = bool(telemetry.get("peak_direction_available", telemetry.get("peak_valid", False))) and live_el is not None
         live_el_str = f"{live_el:+.1f} deg" if live_el_valid else "--"
         draw_metric_row(canvas, x + 46, y + 148, "Current Live Elevation", live_el_str, ACCENT_UI if live_el_valid else TEXT_MUTED, width=w - 120, bold_value=live_el_valid)
 
@@ -243,7 +272,7 @@ class VerticalTestPanel:
                 draw_metric_row(canvas, x + 46, y + 252, "Measured Range (Min -- Max)", f"{res['min_el']:+.1f} deg -- {res['max_el']:+.1f} deg", TEXT_SECONDARY, width=w - 120)
             else:
                 draw_metric_row(canvas, x + 46, y + 252, "Azimuth Context Median", f"{res['median_az']:.2f} deg", TEXT_MUTED, width=w - 120)
-            draw_metric_row(canvas, x + 46, y + 276, "Persistent Run ID / Status", f"{res.get('run_id', 'RUN')}  |  {res.get('status', 'SAVED')}", ACCENT_UI, width=w - 120, bold_value=True)
+            draw_metric_row(canvas, x + 46, y + 276, "Run ID / Outcome / Storage", f"{res.get('run_id', '--')}  |  {res.get('status', '--')}  |  {self._save_text(res)}", ACCENT_UI, width=w - 120, bold_value=True)
         else:
             cv2.putText(canvas, "No test run recorded yet for this position. Click [START 20-FRAME TEST] above.", (x + 46, y + 200), FONT_BODY, 0.46, TEXT_MUTED, 1, AA)
 

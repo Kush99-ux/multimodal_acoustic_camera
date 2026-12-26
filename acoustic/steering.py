@@ -34,6 +34,14 @@ and the array broadside / forward direction is:
 The microphone ordering is intentionally preserved exactly as supplied
 by the original implementation.
 
+AUTHORITATIVE GEOMETRY (C-09)
+-----------------------------
+
+ORIGINAL_MIC_RAW below is the single geometry used by the live MUSIC
+pipeline (42 mm pitch). acoustic.geometry (23.5 mm) is a legacy helper and
+is not used for localization. Do not change these coordinates without
+physical evidence.
+
 This module does NOT assume that the physical channel ordering has
 been experimentally verified. It currently uses:
 
@@ -55,6 +63,7 @@ from typing import Dict
 import acoular
 import numpy as np
 
+from acoustic.grid import build_angular_axes
 from config.settings import (
     FREQ_MIN,
     FREQ_MAX,
@@ -234,54 +243,15 @@ class SteeringFactory:
         # The original implementation searched angular space rather
         # than the project's old generic X/Y/Z plane.
         #
-        # GRID_X_* and GRID_Y_* are therefore interpreted here as
-        # angular/search parameters only if the existing configuration
-        # is still used.
+        # The GRID_X_* / GRID_Y_* settings describe an earlier Cartesian
+        # plane and are not used by this angular grid.
         #
-        # To preserve the original implementation faithfully, we use
-        # the original camera FOV values below.
+        # The angular grid is defined once in acoustic.grid from
+        # config.settings (CAMERA_FOV_H x CAMERA_FOV_V around azimuth 90,
+        # elevation 0, 0.5 degree step). These values reproduce the
+        # original hard-coded 50 x 37.5 degree grid exactly.
 
-        camera_fov_h = 50.0
-        camera_fov_v = camera_fov_h / (4.0 / 3.0)
-
-        az_center = 90.0
-        el_center = 0.0
-
-        az_min = (
-            az_center
-            - camera_fov_h / 2.0
-        )
-
-        az_max = (
-            az_center
-            + camera_fov_h / 2.0
-        )
-
-        el_min = (
-            el_center
-            - camera_fov_v / 2.0
-        )
-
-        el_max = (
-            el_center
-            + camera_fov_v / 2.0
-        )
-
-        step_deg = 0.5
-
-        self.az_values = np.arange(
-            az_min,
-            az_max + step_deg,
-            step_deg,
-            dtype=np.float64,
-        )
-
-        self.el_values = np.arange(
-            el_min,
-            el_max + step_deg,
-            step_deg,
-            dtype=np.float64,
-        )
+        self.az_values, self.el_values = build_angular_axes()
 
         self.az_grid, self.el_grid = np.meshgrid(
             self.az_values,

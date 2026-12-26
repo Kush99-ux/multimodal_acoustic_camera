@@ -1,0 +1,3 @@
+# Optional report building and PDF inspection tools; do not run generators in the source tree.
+reportlab
+pypdf

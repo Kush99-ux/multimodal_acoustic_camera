@@ -4,6 +4,18 @@ acoustic.geometry
 
 Physical microphone geometry for the miniDSP UMA-16 v2.
 
+LEGACY MODULE (C-09)
+--------------------
+This module is NOT used by the live localization pipeline. The active
+geometry is the explicit coordinate set in
+``acoustic.steering.ORIGINAL_MIC_RAW`` (42 mm pitch), consumed by
+``acoustic.steering.SteeringFactory`` and ``acoustic.music.MusicLocalizer``.
+
+The 23.5 mm spacing and the label-to-position layout below conflict with
+the active geometry and must not be wired into MUSIC without physical
+verification of both the spacing and the audio-channel mapping. The module
+is kept unchanged because test/test_orientation.py still imports it.
+
 The physical microphone labels on the UMA-16 are NOT numbered
 sequentially from left-to-right/top-to-bottom.
 

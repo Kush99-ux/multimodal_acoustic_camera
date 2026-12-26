@@ -9,13 +9,17 @@ import csv
 import json
 import os
 import re
-import shutil
 import sqlite3
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Union
 
 from demo.data.database import ExperimentDatabase
 from demo.data.models import ExperimentRecord, ArtifactRecord, DatabaseStats
+
+
+def _optional_float(value: Any) -> Optional[float]:
+    """None means "not measured"; it is never replaced by 0 or 100 %."""
+    return None if value is None else float(value)
 
 
 class ExperimentRepository:
@@ -117,9 +121,11 @@ class ExperimentRepository:
                 ground_truth_x=record.get("ground_truth_x"),
                 ground_truth_y=record.get("ground_truth_y"),
                 pixel_error=float(record["pixel_error"]) if record.get("pixel_error") is not None else None,
-                sync_percentage=float(record.get("sync_percentage", 100.0)),
-                median_timestamp_difference_ms=float(record.get("median_timestamp_difference_ms", record.get("mean_sync_offset_ms", 0.0))),
-                max_timestamp_difference_ms=float(record.get("max_timestamp_difference_ms", 0.0)),
+                sync_percentage=_optional_float(record.get("sync_percentage")),
+                median_timestamp_difference_ms=_optional_float(
+                    record.get("median_timestamp_difference_ms", record.get("mean_sync_offset_ms"))
+                ),
+                max_timestamp_difference_ms=_optional_float(record.get("max_timestamp_difference_ms")),
                 status=record.get("status", record.get("outcome_status", "PASS")),
                 notes=record.get("notes"),
                 config_metadata=record.get("config_metadata"),
@@ -424,9 +430,9 @@ class ExperimentRepository:
                 ground_truth_x=item.get("ground_truth_x"),
                 ground_truth_y=item.get("ground_truth_y"),
                 pixel_error=item.get("pixel_error"),
-                sync_percentage=float(item.get("sync_percentage", 100.0)),
-                median_timestamp_difference_ms=float(item.get("median_timestamp_difference_ms", 0.0)),
-                max_timestamp_difference_ms=float(item.get("max_timestamp_difference_ms", 0.0)),
+                sync_percentage=_optional_float(item.get("sync_percentage")),
+                median_timestamp_difference_ms=_optional_float(item.get("median_timestamp_difference_ms")),
+                max_timestamp_difference_ms=_optional_float(item.get("max_timestamp_difference_ms")),
                 status=item.get("status", "PASS"),
                 notes=item.get("notes"),
                 config_metadata=item.get("config_metadata"),

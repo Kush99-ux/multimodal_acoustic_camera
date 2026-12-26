@@ -18,7 +18,6 @@ from demo.ui.theme import (
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
     TEXT_SUCCESS, TEXT_WARNING, TEXT_ERROR,
     ACCENT_UI,
-    SCALE_LABEL, SCALE_VALUE, SCALE_SMALL, SCALE_TABLE_HEADER, SCALE_TABLE_VALUE
 )
 from demo.ui.widgets import (
     draw_panel, draw_card, draw_section, draw_metric_row, draw_note
@@ -38,9 +37,13 @@ class ValidationPanel:
         w: int,
         h: int,
         repository: Optional[ExperimentRepository] = None,
+        persistence_error: Optional[str] = None,
     ) -> None:
         self.set_layout(x, y, w, h)
-        if repository is None:
+        # When the application reports that persistence is unavailable, do
+        # not silently open a second database; show the error instead.
+        self.persistence_error = persistence_error
+        if repository is None and persistence_error is None:
             self.repository = ExperimentRepository()
             migrate_historical_records(self.repository)
         else:
@@ -69,31 +72,36 @@ class ValidationPanel:
         card_h = 138
         c_y = y + 42
 
-        # Card 1: Synthetic MUSIC Benchmark
-        draw_card(canvas, x + 20, c_y, card_w, card_h)
-        draw_section(canvas, "Synthetic MUSIC Benchmark", x + 32, c_y + 22, ACCENT_UI, thickness=2)
-        draw_metric_row(canvas, x + 32, c_y + 48, "Simulated Cases Passed", "12 / 12 PASS", TEXT_SUCCESS, width=card_w - 24, bold_value=True)
-        draw_metric_row(canvas, x + 32, c_y + 72, "Max Discretization Error", "<= 0.25 deg", ACCENT_UI, width=card_w - 24, bold_value=True)
-        draw_metric_row(canvas, x + 32, c_y + 96, "Grid Angular Step", "0.50 deg", TEXT_PRIMARY, width=card_w - 24)
-        draw_note(canvas, "* Tested synthetic conditions (free-field)", x + 32, c_y + 122, TEXT_MUTED)
+        # The three summary cards show HISTORICAL, statically recorded values
+        # (C-08). They are not recomputed by this application and are not a
+        # current verification result; they are labelled as such and drawn
+        # in neutral colours. Values are kept exactly as previously reported.
 
-        # Card 2: Acoular Steering Equivalence
+        # Card 1: Synthetic MUSIC Benchmark (historical)
+        draw_card(canvas, x + 20, c_y, card_w, card_h)
+        draw_section(canvas, "Synthetic MUSIC Benchmark (historical)", x + 32, c_y + 22, ACCENT_UI, thickness=2)
+        draw_metric_row(canvas, x + 32, c_y + 48, "Reported simulated cases", "12 / 12 reported", TEXT_PRIMARY, width=card_w - 24, bold_value=True)
+        draw_metric_row(canvas, x + 32, c_y + 72, "Reported max discretization error", "<= 0.25 deg", TEXT_PRIMARY, width=card_w - 24, bold_value=True)
+        draw_metric_row(canvas, x + 32, c_y + 96, "Grid Angular Step", "0.50 deg", TEXT_PRIMARY, width=card_w - 24)
+        draw_note(canvas, "* Static historical value; not recomputed by this app", x + 32, c_y + 122, TEXT_MUTED)
+
+        # Card 2: Acoular Steering Equivalence (historical)
         c2_x = x + 20 + card_w + 15
         draw_card(canvas, c2_x, c_y, card_w, card_h)
-        draw_section(canvas, "Steering Matrix Equivalence", c2_x + 12, c_y + 22, ACCENT_UI, thickness=2)
-        draw_metric_row(canvas, c2_x + 12, c_y + 48, "Max Steering Matrix Diff", "0.0 (Exact)", TEXT_SUCCESS, width=card_w - 24, bold_value=True)
-        draw_metric_row(canvas, c2_x + 12, c_y + 72, "Max Heatmap Diff", "6.88e-15", TEXT_SUCCESS, width=card_w - 24, bold_value=True)
+        draw_section(canvas, "Steering Equivalence (historical)", c2_x + 12, c_y + 22, ACCENT_UI, thickness=2)
+        draw_metric_row(canvas, c2_x + 12, c_y + 48, "Reported max steering diff", "0.0", TEXT_PRIMARY, width=card_w - 24, bold_value=True)
+        draw_metric_row(canvas, c2_x + 12, c_y + 72, "Reported max heatmap diff", "6.88e-15", TEXT_PRIMARY, width=card_w - 24, bold_value=True)
         draw_metric_row(canvas, c2_x + 12, c_y + 96, "Numerical Baseline", "Acoular Reference", TEXT_PRIMARY, width=card_w - 24)
-        draw_note(canvas, "* Mathematically identical to golden model", c2_x + 12, c_y + 122, TEXT_MUTED)
+        draw_note(canvas, "* Static historical value; not recomputed by this app", c2_x + 12, c_y + 122, TEXT_MUTED)
 
-        # Card 3: Multimodal Synchronization
+        # Card 3: Multimodal Synchronization (historical)
         c3_x = x + 20 + (card_w + 15) * 2
         draw_card(canvas, c3_x, c_y, card_w, card_h)
-        draw_section(canvas, "Integrated Synchronization", c3_x + 12, c_y + 22, TEXT_SUCCESS, thickness=2)
+        draw_section(canvas, "Synchronization Campaign (historical)", c3_x + 12, c_y + 22, ACCENT_UI, thickness=2)
         draw_metric_row(canvas, c3_x + 12, c_y + 48, "Validation Campaign", "20 Consecutive Frames", TEXT_PRIMARY, width=card_w - 24)
-        draw_metric_row(canvas, c3_x + 12, c_y + 72, "Median Timestamp Delta", "28.52 ms", TEXT_SUCCESS, width=card_w - 24, bold_value=True)
-        draw_metric_row(canvas, c3_x + 12, c_y + 96, "Max Discrepancy", "49.47 ms (< 100 ms)", ACCENT_UI, width=card_w - 24, bold_value=True)
-        draw_note(canvas, "* 100% of frames within criterion limit", c3_x + 12, c_y + 122, TEXT_MUTED)
+        draw_metric_row(canvas, c3_x + 12, c_y + 72, "Reported median delta", "28.52 ms", TEXT_PRIMARY, width=card_w - 24, bold_value=True)
+        draw_metric_row(canvas, c3_x + 12, c_y + 96, "Reported max discrepancy", "49.47 ms", TEXT_PRIMARY, width=card_w - 24, bold_value=True)
+        draw_note(canvas, "* Host read-time delta, not capture alignment (historical)", c3_x + 12, c_y + 122, TEXT_MUTED)
 
         # ----------------------------------------------------
         # Middle: Dynamic Experiments Table (Read from SQLite Database)
@@ -126,7 +134,14 @@ class ValidationPanel:
             f"Pass: {stats.pass_count}  |  "
             f"Flagged/Obs: {stats.flagged_failed_count}"
         )
-        cv2.putText(canvas, stats_str, (x + 34, t_y + 46), FONT_BODY, 0.38, TEXT_SECONDARY, 1, AA)
+        if self.repository is None:
+            stats_str = (
+                f"Experiment database unavailable ({self.persistence_error or 'not configured'}); "
+                "no records can be shown or saved."
+            )
+            cv2.putText(canvas, stats_str, (x + 34, t_y + 46), FONT_BODY, 0.38, TEXT_ERROR, 1, AA)
+        else:
+            cv2.putText(canvas, stats_str, (x + 34, t_y + 46), FONT_BODY, 0.38, TEXT_SECONDARY, 1, AA)
 
         headers = ["Run", "Experimental Condition / Target", "Frames", "Median Az", "Median El", "Az Std", "El Std", "Pixel Error", "Sync / Status"]
         column_fractions = (0.0, 0.14, 0.36, 0.425, 0.49, 0.555, 0.62, 0.69, 0.78)
@@ -184,9 +199,12 @@ class ValidationPanel:
 
             row_y += 27
 
+        # C-25: seeded historical campaigns keep the status recorded at the
+        # time; it was assigned under earlier criteria and is not re-derived.
         footer_msg = (
             f"* Showing {len(recent_experiments)} most recent trials from SQLite (data/experiments.db). "
-            f"All {stats.total_experiments} trials preserved. Press [E] to Export CSV/JSON."
+            "Historical 'Run N' statuses are shown as originally recorded (earlier criteria). "
+            "Press [E] to Export."
         )
         draw_note(canvas, footer_msg, x + 34, t_y + t_h - 12, TEXT_MUTED)
 
@@ -195,25 +213,27 @@ class ValidationPanel:
         # ----------------------------------------------------
         b_y = t_y + t_h + 12
         draw_card(canvas, x + 20, b_y, w - 40, 134)
-        draw_section(canvas, "Systematic Research & Experimental Milestones Completed", x + 34, b_y + 24, TEXT_ACCENT, thickness=2)
+        # Historical development milestones as previously reported. They are
+        # static text, not verification results computed by this app (C-08).
+        draw_section(canvas, "Reported Development Milestones (historical, not re-verified)", x + 34, b_y + 24, TEXT_ACCENT, thickness=2)
 
         m1 = [
-            ("[PASS]", " Synthetic 12/12 MUSIC Validation"),
-            ("[PASS]", " Acoular Geometry Equivalence"),
-            ("[PASS]", " Horizontal Azimuth Tracking (L/C/R)"),
-            ("[PASS]", " Vertical Monotonic Elevation"),
+            ("[HIST]", " Synthetic 12/12 MUSIC Validation"),
+            ("[HIST]", " Acoular Geometry Equivalence"),
+            ("[HIST]", " Horizontal Azimuth Tracking (L/C/R)"),
+            ("[HIST]", " Vertical Monotonic Elevation"),
         ]
         m2 = [
-            ("[PASS]", " Physical Array Inversion Fix"),
-            ("[PASS]", " Tabletop Reflection Investigation"),
-            ("[PASS]", " Sub-Band Spectral Analysis (6 Bands)"),
-            ("[PASS]", " 7 Accumulation Strategies Evaluated"),
+            ("[HIST]", " Physical Array Inversion Fix"),
+            ("[HIST]", " Tabletop Reflection Investigation"),
+            ("[HIST]", " Sub-Band Spectral Analysis (6 Bands)"),
+            ("[HIST]", " 7 Accumulation Strategies Evaluated"),
         ]
         m3 = [
-            ("[PASS]", " Sub-100 ms Temporal Synchronization"),
-            ("[PASS]", " Real-Time Camera Heatmap Overlay"),
-            ("[PASS]", " 20-Frame Synchronized Campaigns"),
-            ("[PASS]", " Continuous 8-Second Audio Capture"),
+            ("[HIST]", " Sub-100 ms Read-Time Delta"),
+            ("[HIST]", " Real-Time Camera Heatmap Overlay"),
+            ("[HIST]", " 20-Frame Synchronized Campaigns"),
+            ("[HIST]", " Continuous 8-Second Audio Capture"),
         ]
 
         milestone_col_w = (w - 68) // 3
@@ -221,5 +241,5 @@ class ValidationPanel:
         for idx, ((tag1, desc1), (tag2, desc2), (tag3, desc3)) in enumerate(zip(m1, m2, m3)):
             ly = b_y + 50 + idx * 20
             for col_x, tag, desc in zip(milestone_xs, (tag1, tag2, tag3), (desc1, desc2, desc3)):
-                cv2.putText(canvas, tag, (col_x, ly), FONT_HEADER, 0.42, TEXT_SUCCESS, 1, AA)
+                cv2.putText(canvas, tag, (col_x, ly), FONT_HEADER, 0.42, TEXT_SECONDARY, 1, AA)
                 cv2.putText(canvas, desc, (col_x + 51, ly), FONT_BODY, 0.42, TEXT_PRIMARY, 1, AA)

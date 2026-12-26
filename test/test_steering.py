@@ -1,20 +1,31 @@
-from acoustic.steering import SteeringFactory
+# MANUAL SCRIPT (prints Acoular steering objects; no assertions): run with
+#     python -m test.test_steering
+# It is excluded from automated test discovery (see test/README.md); the
+# body is wrapped in main() so importing this module has no side effects.
 
-factory = SteeringFactory()
 
-print("Microphone geometry:")
-print(factory.get_microphone_geometry())
+def main() -> None:
+    from acoustic.steering import SteeringFactory
 
-print()
+    factory = SteeringFactory()
 
-print("Grid shape:", factory.grid_shape())
+    print("Microphone geometry:")
+    print(factory.get_microphone_geometry())
 
-print()
+    print()
 
-print("Frequencies:")
-print(factory.get_frequencies())
+    print("Grid shape:", factory.grid_shape())
 
-print()
+    print()
 
-print("Steering vector object:")
-print(factory.get_steering_vector())
+    print("Frequencies:")
+    print(factory.get_frequencies())
+
+    print()
+
+    print("Steering vector object:")
+    print(factory.get_steering_vector())
+
+
+if __name__ == "__main__":
+    main()

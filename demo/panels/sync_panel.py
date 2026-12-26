@@ -12,7 +12,7 @@ import cv2
 import numpy as np
 
 from demo.ui.theme import (
-    FONT_BODY, FONT_HEADER, AA, BG_CARD, BG_VISUALIZATION, BORDER, BORDER_ON_DARK,
+    FONT_BODY, FONT_HEADER, AA, BG_VISUALIZATION, BORDER_ON_DARK,
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ON_DARK, TEXT_MUTED_ON_DARK,
     TEXT_ACCENT, TEXT_SUCCESS, TEXT_WARNING, TEXT_ERROR,
     ACCENT_RED, ACCENT_UI
@@ -24,6 +24,7 @@ class SynchronizationPanel:
     """Renders Mode 6: Real-Time Synchronization Strip-Chart & Jitter Analysis."""
 
     def __init__(self, x: int, y: int, w: int, h: int) -> None:
+        self.last_render_diagnostics = {}
         self.set_layout(x, y, w, h)
 
     def set_layout(self, x: int, y: int, w: int, h: int) -> None:
@@ -39,6 +40,10 @@ class SynchronizationPanel:
 
     def render(self, canvas: np.ndarray, telemetry: Dict[str, Any]) -> None:
         """Render the synchronization monitor and strip chart."""
+        self.last_render_diagnostics = {
+            "sync_displayed": False,
+            "sync_available": False,
+        }
         x, y, w, h = self.x, self.y, self.w, self.h
         draw_panel(canvas, x, y, w, h, title="Synchronization")
         stats = telemetry.get("sync_stats") or {}
@@ -60,6 +65,8 @@ class SynchronizationPanel:
         current_status = "Synchronized" if current_available and is_synced else (
             "Outside tolerance" if current_available else "Waiting for paired frames"
         )
+        self.last_render_diagnostics["sync_displayed"] = bool(current_available)
+        self.last_render_diagnostics["sync_available"] = bool(current_available)
         status_color = TEXT_SUCCESS if current_available and is_synced else (
             TEXT_ERROR if current_available else TEXT_MUTED
         )

@@ -14,6 +14,12 @@ from demo.data.models import ExperimentRecord, ArtifactRecord
 from demo.data.repository import ExperimentRepository
 
 
+# NOTE (C-25): the statuses below are the values recorded at the time of each
+# historical campaign and are intentionally NOT re-derived. They predate the
+# current ExperimentManager._determine_status() rules; for example "Run 7"
+# (median elevation -18.75 deg) is recorded as PASS although the current rule
+# would mark a grid-boundary elevation as FLAGGED. Existing database rows are
+# never modified by this migration (it only inserts missing run IDs).
 def migrate_historical_records(repo: ExperimentRepository) -> int:
     """
     Seed the verified historical validation campaigns from the project report into SQLite.

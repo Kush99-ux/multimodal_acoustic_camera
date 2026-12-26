@@ -1,0 +1,9 @@
+# Direct runtime dependencies imported by the active application.
+# Unpinned inputs only; this file is not a lock and has not been clean-install tested.
+acoular
+numpy
+opencv-python
+scipy
+sounddevice
+torch
+ultralytics

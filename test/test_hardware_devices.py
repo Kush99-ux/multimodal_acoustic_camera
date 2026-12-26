@@ -227,17 +227,18 @@ class TestHardwareDeviceDiscovery(unittest.TestCase):
             self.assertTrue(res.is_online)
 
         # 2. When explicit fails, config STREAM_URL is tested next
-        with patch("hardware.devices.test_stream_url") as mock_test:
+        with patch("hardware.devices.STREAM_URL", "http://192.0.2.10:81/stream"), \
+             patch("hardware.devices.test_stream_url") as mock_test:
             mock_test.side_effect = lambda url: CameraStreamInfo(
                 url=url,
-                is_online=(url == "http://10.243.98.165:81/stream"),
+                is_online=(url == "http://192.0.2.10:81/stream"),
                 resolution=(320, 240),
             )
             url, res = resolve_camera_stream(
                 explicit_url="http://offline.local:81/stream",
                 candidate_urls=["http://candidate.local:81/stream"],
             )
-            self.assertEqual(url, "http://10.243.98.165:81/stream")
+            self.assertEqual(url, "http://192.0.2.10:81/stream")
             self.assertTrue(res.is_online)
 
     def test_nonblocking_offline_stream_probe(self) -> None:

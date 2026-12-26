@@ -1,22 +1,33 @@
-import cv2
+# HARDWARE SCRIPT (requires the ESP32-CAM): run manually with
+#     python -m test.test_stream
+# It is excluded from automated test discovery (see test/README.md); the
+# body is wrapped in main() so importing this module has no side effects.
 
-from vision.stream import ESP32Camera
 
-camera = ESP32Camera()
+def main() -> None:
+    import cv2
 
-if not camera.connect():
-    raise RuntimeError("Failed to connect to ESP32 camera")
+    from vision.stream import ESP32Camera
 
-while True:
-    frame = camera.read()
+    camera = ESP32Camera()
 
-    if frame is None:
-        continue
+    if not camera.connect():
+        raise RuntimeError("Failed to connect to ESP32 camera")
 
-    cv2.imshow("ESP32 Stream", frame)
+    while True:
+        frame = camera.read()
 
-    if cv2.waitKey(1) & 0xFF == ord("q"):
-        break
+        if frame is None:
+            continue
 
-camera.release()
-cv2.destroyAllWindows()
+        cv2.imshow("ESP32 Stream", frame)
+
+        if cv2.waitKey(1) & 0xFF == ord("q"):
+            break
+
+    camera.release()
+    cv2.destroyAllWindows()
+
+
+if __name__ == "__main__":
+    main()

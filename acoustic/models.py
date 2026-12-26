@@ -215,8 +215,8 @@ class AcousticFrame:
         Sequential acoustic frame identifier.
 
     timestamp : float
-        Acquisition/processing timestamp using the same local
-        monotonic clock domain used by the camera subsystem.
+        Host monotonic callback-arrival timestamp inherited from the source
+        AudioFrame. It is not an exact hardware sample timestamp.
 
     localization : AcousticLocalization, optional
         Localization result associated with this frame.

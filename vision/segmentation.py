@@ -56,6 +56,7 @@ from config.settings import (
     CONFIDENCE_THRESHOLD,
     IOU_THRESHOLD,
     YOLO_DEVICE,
+    YOLO_TORCH_NUM_THREADS,
     YOLO_VERBOSE,
 )
 
@@ -95,6 +96,7 @@ class YOLOSegmenter:
         confidence: float = CONFIDENCE_THRESHOLD,
         iou: float = IOU_THRESHOLD,
         device: str = YOLO_DEVICE,
+        torch_num_threads: Optional[int] = YOLO_TORCH_NUM_THREADS,
     ) -> None:
         """
         Initialize the YOLO11 segmentation engine.
@@ -117,8 +119,17 @@ class YOLOSegmenter:
             - "cpu"
             - "cuda"
             - "auto"
+
+        torch_num_threads : int or None
+            Optional process-wide PyTorch CPU thread limit. None (default)
+            leaves the PyTorch/Ultralytics setting unchanged.
         """
 
+        if torch_num_threads is not None and int(torch_num_threads) < 1:
+            raise ValueError("torch_num_threads must be None or at least 1.")
+        self.torch_num_threads = (
+            None if torch_num_threads is None else int(torch_num_threads)
+        )
         self.model_path = model_path
         self.confidence = confidence
         self.iou = iou
@@ -261,6 +272,15 @@ class YOLOSegmenter:
         """
 
         self._validate_frame(frame)
+
+        # Ultralytics resets the thread count when it first prepares a CPU
+        # predictor, so the optional limit is checked before every inference
+        # (it therefore takes full effect from the second one).
+        if (
+            self.torch_num_threads is not None
+            and torch.get_num_threads() != self.torch_num_threads
+        ):
+            torch.set_num_threads(self.torch_num_threads)
 
         results = self.model.predict(
             source=frame,
@@ -462,6 +482,7 @@ class YOLOSegmenter:
         self,
         results: Any,
         frame_shape: tuple[int, ...] | None = None,
+        with_masks: bool = True,
     ) -> list[VisionDetection]:
         """
         Convert Ultralytics YOLO results into project-level
@@ -483,6 +504,10 @@ class YOLOSegmenter:
 
             If omitted, the method attempts to use the shape
             stored by Ultralytics in results.orig_shape.
+
+        with_masks : bool
+            False skips mask resizing and mask centroids (both stay None).
+            The model itself still computes its masks.
 
         Returns
         -------
@@ -601,7 +626,7 @@ class YOLOSegmenter:
 
             mask_centroid = None
 
-            if frame_shape is not None:
+            if with_masks and frame_shape is not None:
 
                 mask = (
                     self._extract_mask(
@@ -644,6 +669,7 @@ class YOLOSegmenter:
     def detect(
         self,
         frame: np.ndarray,
+        with_masks: bool = True,
     ) -> list[VisionDetection]:
         """
         Run YOLO segmentation and directly return
@@ -656,6 +682,9 @@ class YOLOSegmenter:
         ----------
         frame : numpy.ndarray
             OpenCV BGR camera frame.
+
+        with_masks : bool
+            False returns the same boxes without mask data.
 
         Returns
         -------
@@ -687,6 +716,7 @@ class YOLOSegmenter:
         return self.get_detections(
             results,
             frame.shape,
+            with_masks=with_masks,
         )
 
     # ========================================================

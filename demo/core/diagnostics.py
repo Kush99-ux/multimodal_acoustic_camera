@@ -6,7 +6,7 @@ Diagnostics calculation helpers for the 16-channel microphone array and 6-band s
 
 from __future__ import annotations
 from collections import deque
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, List, Tuple
 import numpy as np
 
 from config.settings import (

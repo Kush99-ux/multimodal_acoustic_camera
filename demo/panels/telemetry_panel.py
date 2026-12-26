@@ -11,9 +11,8 @@ import cv2
 import numpy as np
 
 from demo.ui.theme import (
-    FONT_HEADER, FONT_BODY, AA,
-    SCALE_PANEL_TITLE, SCALE_SECTION, SCALE_LABEL, SCALE_VALUE, SCALE_SMALL,
-    BG_CARD, BG_PANEL, BORDER,
+    FONT_BODY, AA,
+    SCALE_LABEL, SCALE_SMALL,
     TEXT_PRIMARY, TEXT_SECONDARY, TEXT_MUTED, TEXT_ACCENT,
     TEXT_SUCCESS, TEXT_WARNING, TEXT_ERROR,
     ACCENT_UI, ACCENT_ORANGE
@@ -80,7 +79,7 @@ class TelemetrySidebar:
         az = telemetry.get("azimuth_deg")
         el = telemetry.get("elevation_deg")
         peak_db = telemetry.get("peak_db")
-        valid = telemetry.get("peak_valid", False)
+        valid = telemetry.get("peak_direction_available", telemetry.get("peak_valid", False))
         audio_has_frame = bool(telemetry.get("audio_connected", False)) and bool(telemetry.get("audio_timestamp"))
 
         draw_card(canvas, x + 12, curr_y, w - 24, 104)
@@ -156,7 +155,7 @@ class TelemetrySidebar:
         # ----------------------------------------------------
         u = telemetry.get("overlay_u")
         v = telemetry.get("overlay_v")
-        projection_available = bool(telemetry.get("peak_valid", False)) and u is not None and v is not None
+        projection_available = bool(telemetry.get("peak_direction_available", telemetry.get("peak_valid", False))) and u is not None and v is not None
         gt = telemetry.get("gt_click")
         err_px = telemetry.get("pixel_error_gt")
 

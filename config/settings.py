@@ -16,23 +16,38 @@ Author
 Kush Sahu
 """
 
+import os
+
+try:
+    import config.local_settings as _local_settings
+except ImportError:
+    _local_settings = None
+
+# Each name is optional: one missing setting must not discard the others (C-10).
+_LOCAL_ESP32_IP = getattr(_local_settings, "ESP32_IP", "")
+_LOCAL_STREAM_URL = getattr(_local_settings, "STREAM_URL", "")
+_LOCAL_MOBILE_CAMERA_URL = getattr(_local_settings, "MOBILE_CAMERA_URL", "")
+
 # ============================================================
 # CAMERA CONFIGURATION
 # ESP32-CAM AI Thinker + OV2640
 # ============================================================
 
-# Current IP address assigned to the ESP32-CAM.
-#
-# IMPORTANT:
-# This address may change if the ESP32 receives a new DHCP lease.
-# Update this value whenever the ESP32 IP changes.
-ESP32_IP = "172.27.8.165"
-
-# ESP32-CAM MJPEG stream endpoint.
-STREAM_URL = "http://10.243.98.165:81/stream"
-
-# Mobile phone camera stream served by the IP Webcam app.
-MOBILE_CAMERA_URL = "http://10.193.248.105:8080/video"
+# Configure these through environment variables or the ignored
+# config/local_settings.py file. The example template is
+# config/local_settings.example.py. Placeholder hosts intentionally do not
+# resolve; a public checkout must not inherit a developer's private LAN IP.
+ESP32_IP = os.environ.get("ESP32_IP") or _LOCAL_ESP32_IP or "<configure-esp32-host>"
+STREAM_URL = (
+    os.environ.get("ESP32_STREAM_URL")
+    or _LOCAL_STREAM_URL
+    or "http://configure-esp32-camera:81/stream"
+)
+MOBILE_CAMERA_URL = (
+    os.environ.get("MOBILE_CAMERA_URL")
+    or _LOCAL_MOBILE_CAMERA_URL
+    or "http://configure-mobile-camera:8080/video"
+)
 
 # ------------------------------------------------------------
 # Camera stream resolution
@@ -50,9 +65,45 @@ FRAME_HEIGHT = 240
 CAMERA_MODEL = "ESP32-CAM AI Thinker"
 CAMERA_SENSOR = "OV2640"
 
-# Camera field of view (degrees)
+# Angular extent (degrees) of the MUSIC search grid (acoustic.grid) and default
+# projection. The names are historical. Do not change these values to describe
+# a camera: that would change the MUSIC grid. Use CAMERA_FOV_BY_SOURCE instead.
 CAMERA_FOV_H = 50.0
 CAMERA_FOV_V = 37.5
+
+# Field of view (horizontal, vertical; degrees) of the STREAMED image of each
+# camera source, used only to project acoustic directions onto that camera's
+# image (C-32). None means "not measured": the default projection above is
+# used and the display says that the camera's FOV is not configured.
+CAMERA_FOV_BY_SOURCE = {
+    "esp32": (50.0, 37.5),
+    "mobile": None,
+    "custom": None,
+}
+
+# Image-space reference used to project acoustic directions onto the camera
+# image. The acoustic peak marker and the heatmap overlay must both use these
+# values (see fusion.visualization.AcousticHeatmapVisualizer).
+#
+# The -6 degree elevation centre is an empirical correction retained from
+# earlier development. It is NOT a validated camera-array calibration.
+ACOUSTIC_OVERLAY_AZIMUTH_CENTER_DEG = 90.0
+ACOUSTIC_OVERLAY_ELEVATION_CENTER_DEG = -6.0
+
+# Bounded network-camera lifecycle timeouts (milliseconds unless suffixed).
+CAMERA_OPEN_TIMEOUT_MS = 3000
+CAMERA_READ_TIMEOUT_MS = 1000
+CAMERA_STOP_TIMEOUT_SEC = 1.5
+CAMERA_READ_FAILURE_TIMEOUT_SEC = 1.0
+CAMERA_FIRST_FRAME_TIMEOUT_SEC = 4.0
+
+# Bounded automatic camera reconnection (vision.camera_supervisor).
+# Engineering retry policy, not a hardware calibration: retry n waits
+# min(INITIAL * 2**(n-1), MAX) seconds; after MAX_ATTEMPTS failed retries the
+# source is marked failed until the operator presses [T] (retry) or [V].
+CAMERA_RETRY_MAX_ATTEMPTS = 5
+CAMERA_RETRY_INITIAL_DELAY_SEC = 1.0
+CAMERA_RETRY_MAX_DELAY_SEC = 8.0
 
 # ESP32-CAM is outward-facing. Do not mirror/flip the image.
 MIRROR_CAMERA = False
@@ -104,6 +155,14 @@ FRAME_SIZE = 4096
 # Therefore the analysis windows overlap by 50%.
 HOP_SIZE = 2048
 
+# Bounded audio stream recovery (demo.core.runner). Recovery is attempted
+# only after an audio read/callback error, never on a healthy stream.
+# Attempt n waits min(INITIAL * 2**(n-1), MAX) seconds; after MAX_ATTEMPTS
+# failures recovery stops until the operator presses [A].
+AUDIO_RECOVERY_MAX_ATTEMPTS = 3
+AUDIO_RECOVERY_INITIAL_DELAY_SEC = 1.0
+AUDIO_RECOVERY_MAX_DELAY_SEC = 4.0
+
 
 # ============================================================
 # ACOUSTIC ARRAY CONFIGURATION
@@ -137,13 +196,16 @@ ARRAY_HEIGHT = 0.132
 
 # Center-to-center spacing between adjacent microphone elements.
 #
-# The actual geometry module currently uses 23.5 mm:
+# AUTHORITATIVE ACTIVE GEOMETRY (C-09): the live MUSIC pipeline uses the
+# explicit microphone coordinates in acoustic.steering.ORIGINAL_MIC_RAW
+# (a 4 x 4 grid at +/-21 mm and +/-63 mm, i.e. a 42 mm pitch). This value
+# documents that pitch; it is not read by the live pipeline.
 #
-#     acoustic.geometry.MIC_SPACING
+# acoustic.geometry (23.5 mm, different channel layout) is a LEGACY helper
+# used only by test/test_orientation.py; it does not affect localization.
 #
-# Keep this value here as centralized configuration as well,
-# but geometry.py remains the authoritative coordinate generator
-# until the geometry architecture is refactored.
+# The audio-channel -> microphone mapping is still an unverified identity
+# mapping (see APPLY_CHANNEL_MAPPING below).
 MIC_SPACING = 0.042
 
 
@@ -174,6 +236,9 @@ NUM_SOURCES = 1
 #
 # Higher values respond faster.
 # Lower values provide more temporal smoothing.
+#
+# CSM_ALPHA is the value used by MusicLocalizer. MUSIC_SMOOTHING is a
+# deprecated duplicate kept for existing scripts/reports; keep both equal.
 MUSIC_SMOOTHING = 0.3
 CSM_ALPHA = 0.3
 
@@ -181,6 +246,8 @@ CSM_ALPHA = 0.3
 NOISE_THRESHOLD_DB = 15.0
 
 # Sigmoid sharpness for heatmap contrast (matching original ATTENUATION_POWER = 3.0).
+# SIGMOID_GAIN is the value used by MusicLocalizer. ATTENUATION_POWER is a
+# deprecated name for the same quantity and is not read by any module.
 ATTENUATION_POWER = 3.0
 SIGMOID_GAIN = 3.0
 SIGMOID_MIDPOINT = 0.5
@@ -207,7 +274,7 @@ FREQ_STEP = 500
 FREQ_CENTERS = (500.0, 1000.0, 1500.0, 2000.0, 2500.0, 3000.0)
 
 # These aliases describe the same frequency range at the
-# higher-level configuration layer.
+# higher-level configuration layer. Deprecated: not read by any module.
 MIN_FREQUENCY = FREQ_MIN
 MAX_FREQUENCY = FREQ_MAX
 
@@ -216,8 +283,8 @@ MAX_FREQUENCY = FREQ_MAX
 # ACOUSTIC LOCALIZATION GRID
 # ============================================================
 
-# The MUSIC search is performed on a horizontal plane located
-# in front of the microphone array.
+# Legacy Cartesian grid, used by older scripts only. The application searches
+# the angular azimuth/elevation grid built by acoustic.grid.
 #
 # Coordinates are expressed in metres.
 
@@ -243,6 +310,19 @@ GRID_INCREMENT = 0.02
 
 # Human-readable equivalent of grid resolution.
 GRID_RESOLUTION = GRID_INCREMENT
+
+# NOTE: the GRID_X_*, GRID_Y_*, GRID_Z and GRID_INCREMENT values above describe
+# an earlier Cartesian search plane. The active MUSIC search uses the angular
+# grid below (acoustic.grid.build_angular_axes).
+
+# ------------------------------------------------------------
+# Active MUSIC angular search grid
+# ------------------------------------------------------------
+# The grid spans CAMERA_FOV_H x CAMERA_FOV_V degrees around these centres,
+# with this step. Azimuth 90 degrees is array broadside (+Y).
+ACOUSTIC_GRID_AZIMUTH_CENTER_DEG = 90.0
+ACOUSTIC_GRID_ELEVATION_CENTER_DEG = 0.0
+ACOUSTIC_GRID_STEP_DEG = 0.5
 
 
 # ============================================================
@@ -272,6 +352,16 @@ YOLO_DEVICE = "cpu"
 # Suppress verbose Ultralytics output during normal operation.
 YOLO_VERBOSE = False
 
+# Optional limit on PyTorch CPU threads (process-wide), to leave CPU time for
+# audio and MUSIC. None keeps the PyTorch/Ultralytics default. Set a positive
+# integer only after comparing diagnostic traces on the target computer.
+YOLO_TORCH_NUM_THREADS = None
+
+# A YOLO result whose camera frame is older than this is no longer displayed;
+# the view falls back to live video without boxes. Same limit as the camera's
+# own stale-frame check (vision.camera.FRAME_STALE_TIMEOUT_SEC).
+VISION_RESULT_MAX_AGE_SEC = 2.0
+
 
 # ============================================================
 # MULTIMODAL SYNCHRONIZATION
@@ -282,6 +372,25 @@ YOLO_VERBOSE = False
 #
 # Units: milliseconds.
 SYNC_TOLERANCE_MS = 100
+
+# How long the latest acoustic result stays displayed without a newer outcome.
+#
+# Units: milliseconds. 256 ms is six HOP_SIZE periods at 48 kHz. It is a
+# configurable display policy chosen to ride over single read timeouts, NOT a
+# scientifically validated threshold, and it does not affect MUSIC.
+ACOUSTIC_RESULT_MAX_AGE_MS = 256.0
+
+# Display pacing (C-28): redraw for new data or input at most MAX times per
+# second, and at least MIN times per second so ages stay current.
+DISPLAY_MAX_FPS = 30.0
+DISPLAY_MIN_REFRESH_FPS = 5.0
+
+# Session recording [R] (C-15). Engineering limits, not measurements: at most
+# QUEUE_CAPACITY records wait for the disk (then records are dropped and
+# counted), and a recording is finalized when its file reaches MAX_BYTES.
+# None disables the size limit.
+SESSION_RECORDING_QUEUE_CAPACITY = 1024
+SESSION_RECORDING_MAX_BYTES = 1_000_000_000
 
 
 # ============================================================
@@ -302,6 +411,11 @@ MULTIMODAL_AUDIO_READ_TIMEOUT_SECONDS = 0.05
 # ============================================================
 # VISUALIZATION CONFIGURATION
 # ============================================================
+#
+# NOTE (C-27): WINDOW_NAME and the DISPLAY_* flags below are not read by the
+# live application (demo/app.py uses its own window title and always draws
+# boxes, heatmap and marker). They are kept for existing scripts.
+# HEATMAP_ALPHA is used by fusion.visualization.AcousticHeatmapVisualizer.
 
 WINDOW_NAME = "Multimodal Acoustic Camera"
 
@@ -316,8 +430,7 @@ DISPLAY_ACOUSTIC_OVERLAY = True
 
 # Display conventional bounding boxes.
 #
-# Currently disabled because segmentation masks are the primary
-# vision representation.
+# Not read by the application, which always draws boxes and no masks.
 DISPLAY_BOUNDING_BOXES = False
 
 # Transparency of the acoustic heatmap when overlaid onto video.
@@ -329,6 +442,9 @@ HEATMAP_ALPHA = 0.45
 # ============================================================
 # LOGGING / DEBUG CONFIGURATION
 # ============================================================
+
+# NOTE (C-27): LOG_LEVEL and the SAVE_* flags are not read by the live
+# application; they are reserved and have no effect.
 
 # Application logging level.
 LOG_LEVEL = "INFO"
@@ -352,6 +468,10 @@ SAVE_AUDIO_RECORDINGS = False
 # We have implemented the mathematical rotation utility, but
 # the physical orientation of the acoustic coordinate system has
 # NOT yet been experimentally validated.
+#
+# NOTE (C-27): ARRAY_ROTATION_DEGREES, ARRAY_MIRROR_X/Y and
+# APPLY_CHANNEL_MAPPING are not read by the live pipeline; changing them
+# currently has no effect on MUSIC or the overlay.
 ARRAY_ROTATION_DEGREES = 0
 
 # Horizontal mirroring.
@@ -418,8 +538,12 @@ if __name__ == "__main__":
     print("\n[Camera]")
     print(f"Model       : {CAMERA_MODEL}")
     print(f"Sensor      : {CAMERA_SENSOR}")
-    print(f"ESP32 IP    : {ESP32_IP}")
-    print(f"Stream      : {STREAM_URL}")
+    # Addresses are private: report only whether they are configured.
+    for _label, _value in (
+        ("ESP32 host", ESP32_IP), ("ESP32 URL", STREAM_URL), ("Mobile URL", MOBILE_CAMERA_URL),
+    ):
+        _configured = "configure-" not in _value and "<" not in _value
+        print(f"{_label:<12}: {'configured' if _configured else 'not configured'}")
     print(f"Resolution  : {FRAME_WIDTH} × {FRAME_HEIGHT}")
 
     print("\n[Audio]")

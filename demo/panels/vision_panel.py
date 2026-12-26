@@ -2,8 +2,8 @@
 demo.panels.vision_panel
 ========================
 Mode 3: Dedicated Vision & YOLO11n-seg Instance Segmentation view.
-Displays the clean camera feed with segmentation masks, bounding boxes,
-and detailed object detection metrics.
+Displays the camera feed with bounding boxes and detection metrics.
+Segmentation masks are computed but not drawn.
 Upgraded with high-contrast, dual-stroke, non-aliased typography.
 """
 
@@ -19,6 +19,7 @@ from demo.ui.theme import (
     ACCENT_PURPLE, ACCENT_AMBER
 )
 from demo.ui.widgets import draw_panel, draw_card, draw_metric_row, draw_note, draw_rounded_rect
+from demo.ui.camera_status import camera_status_line, camera_view_message
 
 
 class VisionPanel:
@@ -70,8 +71,10 @@ class VisionPanel:
         y_running = bool(telemetry.get("yolo_running", False))
         yolo_enabled = bool(telemetry.get("yolo_enabled", True))
         camera_connected = bool(telemetry.get("camera_connected", False))
+        # "ready" only when the displayed frame is the analysed frame.
+        vision_state = telemetry.get("yolo_status")
 
-        camera_status = "Camera connected" if camera_connected else "Camera unavailable"
+        camera_status = camera_status_line(telemetry)
         yolo_status = "YOLO enabled" if yolo_enabled else "YOLO disabled"
         draw_note(canvas, f"{camera_status}  |  {yolo_status}", x + 20, y + 53, TEXT_SECONDARY)
 
@@ -108,7 +111,7 @@ class VisionPanel:
                 icon_x, icon_y = center_x - 16, center_y - 25
                 cv2.rectangle(canvas, (icon_x - 12, icon_y - 8), (icon_x + 12, icon_y + 8), ACCENT_AMBER, 2)
                 cv2.line(canvas, (icon_x - 17, icon_y + 14), (icon_x + 17, icon_y - 14), ACCENT_AMBER, 2, AA)
-                heading, secondary = "Camera unavailable", "Waiting for camera stream | Retry active"
+                heading, secondary = camera_view_message(telemetry)
                 (heading_w, _), _ = cv2.getTextSize(heading, FONT_BODY, 0.62, 2)
                 (secondary_w, _), _ = cv2.getTextSize(secondary, FONT_BODY, 0.40, 1)
                 cv2.putText(canvas, heading, (center_x - heading_w // 2, center_y + 10), FONT_BODY, 0.62, TEXT_ON_DARK, 2, AA)
@@ -128,7 +131,7 @@ class VisionPanel:
             and yolo_enabled
             and y_running
             and y_obj is not None
-            and y_obj != "NONE"
+            and y_obj not in ("NONE", "ERROR")
         )
         card_h = 114 if has_detection else 58
         draw_card(canvas, self.vid_x, card_y, self.vid_w, card_h)
@@ -139,6 +142,12 @@ class VisionPanel:
             detection_status, detection_color = "YOLO disabled", TEXT_MUTED
         elif not y_running:
             detection_status, detection_color = "Inference unavailable", TEXT_WARNING
+        elif vision_state == "error" or y_obj == "ERROR":
+            detection_status, detection_color = "Inference error; live video without detections", TEXT_WARNING
+        elif vision_state == "stale":
+            detection_status, detection_color = "Inference not responding; live video without detections", TEXT_WARNING
+        elif vision_state == "waiting":
+            detection_status, detection_color = "Waiting for the first inference", TEXT_MUTED
         elif y_obj and y_obj != "NONE":
             detection_status, detection_color = f"{y_obj} detected", TEXT_SUCCESS
         else:

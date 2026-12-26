@@ -28,7 +28,7 @@ import os
 import socket
 import sys
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 import urllib.parse
 
 # Ensure repository root is on sys.path when executed directly
@@ -39,12 +39,13 @@ if _REPO_ROOT not in sys.path:
 import cv2
 import sounddevice as sd
 
+from config.redaction import redact_url
 from config.settings import (
-    FRAME_HEIGHT,
-    FRAME_WIDTH,
     NUM_CHANNELS,
     SAMPLE_RATE,
     STREAM_URL,
+    CAMERA_OPEN_TIMEOUT_MS,
+    CAMERA_READ_TIMEOUT_MS,
 )
 
 
@@ -90,9 +91,9 @@ class CameraStreamInfo:
         """Format a readable status line for console output."""
         if self.is_online:
             res_str = f"{self.resolution[0]}x{self.resolution[1]}" if self.resolution else "unknown"
-            return f"ONLINE  ({res_str}, {self.latency_ms:.1f}ms) -> {self.url}"
+            return f"ONLINE  ({res_str}, {self.latency_ms:.1f}ms) -> {redact_url(self.url)}"
         reason = f" ({self.error_message})" if self.error_message else ""
-        return f"OFFLINE{reason} -> {self.url}"
+        return f"OFFLINE{reason} -> {redact_url(self.url)}"
 
 
 @dataclass
@@ -138,7 +139,7 @@ class HardwareReport:
         lines.extend([
             "",
             "--- VISION ACQUISITION: ESP32-CAM MJPEG Stream ---",
-            f"  Endpoint      : {self.camera_stream.url}",
+            f"  Endpoint      : {redact_url(self.camera_stream.url)}",
             f"  Stream Status : {'ONLINE' if self.camera_stream.is_online else 'OFFLINE'}",
         ])
         if self.camera_stream.is_online and self.camera_stream.resolution:
@@ -424,19 +425,25 @@ def test_stream_url(url: str, timeout: float = 1.5) -> CameraStreamInfo:
             return CameraStreamInfo(
                 url=url,
                 is_online=False,
-                error_message=f"Connection timed out ({timeout:.1f}s) to {host}:{port}",
+                error_message=f"Connection timed out during camera probe ({timeout:.1f}s).",
             )
         except OSError as e:
             return CameraStreamInfo(
                 url=url,
                 is_online=False,
-                error_message=f"Socket error ({e}) to {host}:{port}",
+                error_message=f"Camera probe socket error ({type(e).__name__}).",
             )
 
     # 2. OpenCV stream grab
     cap = None
     try:
-        cap = cv2.VideoCapture(url)
+        params = [
+            cv2.CAP_PROP_OPEN_TIMEOUT_MSEC,
+            int(CAMERA_OPEN_TIMEOUT_MS),
+            cv2.CAP_PROP_READ_TIMEOUT_MSEC,
+            int(CAMERA_READ_TIMEOUT_MS),
+        ]
+        cap = cv2.VideoCapture(url, cv2.CAP_FFMPEG, params)
         if not cap.isOpened():
             return CameraStreamInfo(
                 url=url,
@@ -467,7 +474,7 @@ def test_stream_url(url: str, timeout: float = 1.5) -> CameraStreamInfo:
         return CameraStreamInfo(
             url=url,
             is_online=False,
-            error_message=str(exc),
+            error_message=f"Camera stream probe failed ({type(exc).__name__}).",
             latency_ms=elapsed_ms,
         )
     finally:
@@ -585,7 +592,7 @@ def main() -> None:
         "--stream-url",
         type=str,
         default=None,
-        help=f"ESP32-CAM MJPEG stream URL (default: {STREAM_URL})",
+        help=f"ESP32-CAM MJPEG stream URL (default: {redact_url(STREAM_URL)})",
     )
     parser.add_argument(
         "--list-audio",

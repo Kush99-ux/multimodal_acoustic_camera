@@ -1,6 +1,7 @@
 """demo.panels package
 
-Exporting all 10 presentation mode panels and the persistent telemetry sidebar.
+Panels for modes 1 to 8, plus three that the application does not use:
+ArchitecturePanel, RoadmapPanel and TelemetrySidebar.
 """
 
 from demo.panels.telemetry_panel import TelemetrySidebar

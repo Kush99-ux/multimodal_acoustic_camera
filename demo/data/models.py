@@ -5,9 +5,9 @@ Data models for persistent experiment tracking, validation trials, and artifacts
 """
 
 from __future__ import annotations
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, asdict
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 
 @dataclass
@@ -27,9 +27,10 @@ class ExperimentRecord:
     ground_truth_x: Optional[int] = None
     ground_truth_y: Optional[int] = None
     pixel_error: Optional[float] = None
-    sync_percentage: float = 100.0
-    median_timestamp_difference_ms: float = 0.0
-    max_timestamp_difference_ms: float = 0.0
+    # None means synchronization was not measured for any frame of the trial.
+    sync_percentage: Optional[float] = 100.0
+    median_timestamp_difference_ms: Optional[float] = 0.0
+    max_timestamp_difference_ms: Optional[float] = 0.0
     status: str = "PASS"  # 'PASS', 'OBSERVED', 'FLAGGED', 'FAILED'
     notes: Optional[str] = None
     config_metadata: Optional[str] = None

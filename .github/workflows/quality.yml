@@ -1,0 +1,55 @@
+name: Static quality checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax-and-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Compile active and test source
+        run: python -m compileall -q acoustic vision fusion pipeline config hardware demo benchmark test
+
+      - name: Run dependency-free static contract tests
+        run: python -m unittest test.test_static_contracts
+
+      # The isolated suites need only NumPy and OpenCV. They stub sounddevice,
+      # Acoular, the configuration module and all hardware, use temporary
+      # databases, and never open a camera, audio device or network stream.
+      # The headless OpenCV wheel avoids GUI system libraries on the runner.
+      - name: Install isolated-test dependencies
+        run: python -m pip install numpy opencv-python-headless
+
+      # test/__init__.py::load_tests restricts this to SAFE_TEST_MODULES;
+      # manual hardware scripts in test/ are never loaded.
+      - name: Run isolated unit tests
+        run: python -m unittest -v test
+
+      - name: Check patch whitespace
+        shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            git diff --check "$BASE_SHA...HEAD"
+          elif [[ -n "$BEFORE_SHA" && "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]]; then
+            git diff --check "$BEFORE_SHA" HEAD
+          else
+            git diff --check HEAD^ HEAD
+          fi
